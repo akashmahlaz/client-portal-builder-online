@@ -40,6 +40,7 @@ const App = () => {
           <Routes>
             <Route path="/" element={<Index />} />
             <Route path="/auth" element={<Auth />} />
+            <Route path="/login" element={<Navigate to="/auth" />} /> 
             <Route path="/contact" element={<Contact />} />
             <Route 
               path="/start-project" 

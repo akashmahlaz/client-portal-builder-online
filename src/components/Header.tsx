@@ -2,8 +2,11 @@
 import React from "react";
 import { Button } from "./ui/button";
 import { Link } from "react-router-dom";
+import { useAuth } from "@/hooks/useAuth";
 
 const Header = () => {
+  const { user } = useAuth();
+
   return (
     <header className="w-full py-4 bg-white border-b border-gray-100 shadow-sm sticky top-0 z-50">
       <div className="container mx-auto flex items-center justify-between">
@@ -20,11 +23,27 @@ const Header = () => {
         </nav>
         
         <div className="flex items-center space-x-4">
-          <Link to="/login">
-            <Button variant="outline" className="border-agency-blue text-agency-blue hover:text-white hover:bg-agency-blue">
-              Log In
+          {user ? (
+            <Button 
+              variant="outline" 
+              className="border-agency-blue text-agency-blue hover:text-white hover:bg-agency-blue"
+              onClick={async () => {
+                try {
+                  await supabase.auth.signOut();
+                } catch (error) {
+                  console.error("Error signing out:", error);
+                }
+              }}
+            >
+              Log Out
             </Button>
-          </Link>
+          ) : (
+            <Link to="/auth">
+              <Button variant="outline" className="border-agency-blue text-agency-blue hover:text-white hover:bg-agency-blue">
+                Log In
+              </Button>
+            </Link>
+          )}
           <Link to="/start-project">
             <Button className="bg-agency-orange text-white hover:opacity-90">
               Start a Project

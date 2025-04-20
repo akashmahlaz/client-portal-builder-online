@@ -8,19 +8,27 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/components/ui/use-toast";
 import { Label } from "@/components/ui/label";
+import { useAuth } from "@/hooks/useAuth";
+import { Navigate } from "react-router-dom";
 
 const Auth = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
-  const [loading, setLoading] = useState(false);
+  const { user, loading } = useAuth();
+  const [authLoading, setAuthLoading] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
 
+  // If user is already logged in, redirect to home
+  if (user && !loading) {
+    return <Navigate to="/" />;
+  }
+
   const handleSignUp = async (e: React.FormEvent) => {
     e.preventDefault();
-    setLoading(true);
+    setAuthLoading(true);
     
     const { error } = await supabase.auth.signUp({
       email,
@@ -45,12 +53,12 @@ const Auth = () => {
         description: "Please check your email to verify your account.",
       });
     }
-    setLoading(false);
+    setAuthLoading(false);
   };
 
   const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
-    setLoading(true);
+    setAuthLoading(true);
 
     const { error } = await supabase.auth.signInWithPassword({
       email,
@@ -64,10 +72,18 @@ const Auth = () => {
         description: error.message,
       });
     } else {
-      navigate("/dashboard");
+      toast({
+        title: "Welcome back!",
+        description: "You have been successfully logged in."
+      });
+      navigate("/");
     }
-    setLoading(false);
+    setAuthLoading(false);
   };
+
+  if (loading) {
+    return <div className="flex items-center justify-center min-h-screen">Loading...</div>;
+  }
 
   return (
     <div className="container mx-auto flex items-center justify-center min-h-screen py-10">
@@ -107,8 +123,8 @@ const Auth = () => {
                     required
                   />
                 </div>
-                <Button type="submit" className="w-full" disabled={loading}>
-                  {loading ? "Loading..." : "Sign In"}
+                <Button type="submit" className="w-full" disabled={authLoading}>
+                  {authLoading ? "Loading..." : "Sign In"}
                 </Button>
               </form>
             </TabsContent>
@@ -157,8 +173,8 @@ const Auth = () => {
                     required
                   />
                 </div>
-                <Button type="submit" className="w-full" disabled={loading}>
-                  {loading ? "Loading..." : "Sign Up"}
+                <Button type="submit" className="w-full" disabled={authLoading}>
+                  {authLoading ? "Loading..." : "Sign Up"}
                 </Button>
               </form>
             </TabsContent>
