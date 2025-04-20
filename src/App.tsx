@@ -10,7 +10,10 @@ import Contact from "./pages/Contact";
 import StartProject from "./pages/StartProject";
 import NotFound from "./pages/NotFound";
 import Auth from "./pages/Auth";
-import { useState } from "react";
+import { StrictMode } from "react";
+
+// Create a QueryClient instance outside the component
+const queryClient = new QueryClient();
 
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
   const { user, loading } = useAuth();
@@ -26,10 +29,8 @@ const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
   return <>{children}</>;
 };
 
+// The App component defined as a regular function component without hooks
 const App = () => {
-  // Create a QueryClient instance inside the component
-  const [queryClient] = useState(() => new QueryClient());
-
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
@@ -48,6 +49,7 @@ const App = () => {
                 </ProtectedRoute>
               } 
             />
+            <Route path="/about" element={<NotFound />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </BrowserRouter>
