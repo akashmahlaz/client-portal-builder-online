@@ -10,11 +10,28 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ArrowRight, CheckIcon } from "lucide-react";
+import { useAuth } from "@/hooks/useAuth";
+import { supabase } from "@/integrations/supabase/client";
+import { useToast } from "@/hooks/use-toast";
+import { useNavigate } from "react-router-dom";
 
 const StartProject = () => {
   const [step, setStep] = useState(1);
   const [projectType, setProjectType] = useState<string | null>(null);
   const [budget, setBudget] = useState<string | null>(null);
+  const [description, setDescription] = useState("");
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [company, setCompany] = useState("");
+  const [newsletter, setNewsletter] = useState(false);
+  const [termsAccepted, setTermsAccepted] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  
+  const { user } = useAuth();
+  const { toast } = useToast();
+  const navigate = useNavigate();
   
   const nextStep = () => {
     setStep(step + 1);
@@ -24,6 +41,120 @@ const StartProject = () => {
   const prevStep = () => {
     setStep(step - 1);
     window.scrollTo(0, 0);
+  };
+
+  // Populate form with user data if available
+  useEffect(() => {
+    const fetchUserProfile = async () => {
+      if (!user) return;
+      
+      try {
+        const { data, error } = await supabase
+          .from('profiles')
+          .select('*')
+          .eq('id', user.id)
+          .single();
+          
+        if (error) throw error;
+        
+        if (data) {
+          setFirstName(data.first_name || '');
+          setLastName(data.last_name || '');
+          setCompany(data.company_name || '');
+          setPhone(data.phone || '');
+        }
+        
+        if (user.email) {
+          setEmail(user.email);
+        }
+      } catch (error) {
+        console.error("Error fetching user profile:", error);
+      }
+    };
+    
+    fetchUserProfile();
+  }, [user]);
+
+  const handleSubmitProject = async () => {
+    if (!termsAccepted) {
+      toast({
+        title: "Terms not accepted",
+        description: "Please accept the terms and conditions to continue.",
+        variant: "destructive"
+      });
+      return;
+    }
+    
+    if (!user) {
+      toast({
+        title: "Authentication required",
+        description: "Please log in to submit a project.",
+        variant: "destructive"
+      });
+      return;
+    }
+    
+    setIsSubmitting(true);
+    
+    try {
+      // Create the project in Supabase
+      const { data, error } = await supabase
+        .from('projects')
+        .insert({
+          client_id: user.id,
+          title: `${projectType || 'New Project'} - ${company || firstName}`,
+          description: description,
+          status: 'pending',
+          price: budget ? parseFloat(budget.replace(/[^0-9.]/g, '')) : null
+        })
+        .select()
+        .single();
+        
+      if (error) throw error;
+      
+      // Update user profile if needed
+      const { error: profileError } = await supabase
+        .from('profiles')
+        .upsert({
+          id: user.id,
+          first_name: firstName,
+          last_name: lastName,
+          company_name: company,
+          phone: phone,
+          updated_at: new Date().toISOString()
+        });
+        
+      if (profileError) throw profileError;
+      
+      // Create a notification for admins
+      const { error: notifError } = await supabase
+        .from('notifications')
+        .insert({
+          title: "New Project Request",
+          message: `New ${projectType} project request from ${firstName} ${lastName}`,
+          type: "info",
+          user_id: user.id
+        });
+        
+      if (notifError) console.error("Error creating notification:", notifError);
+      
+      toast({
+        title: "Project submitted successfully!",
+        description: "We'll review your request and contact you shortly.",
+        variant: "default"
+      });
+      
+      // Navigate to dashboard
+      navigate("/dashboard");
+    } catch (error: any) {
+      toast({
+        title: "Error submitting project",
+        description: error.message || "Something went wrong. Please try again.",
+        variant: "destructive"
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -106,6 +237,8 @@ const StartProject = () => {
                       <Textarea 
                         placeholder="Describe your project goals, features you need, and any specific requirements..." 
                         className="min-h-[150px]"
+                        value={description}
+                        onChange={(e) => setDescription(e.target.value)}
                       />
                     </div>
                     
@@ -129,28 +262,50 @@ const StartProject = () => {
                         <label htmlFor="firstName" className="block text-sm font-medium text-gray-700 mb-1">
                           First Name
                         </label>
-                        <Input id="firstName" placeholder="John" />
+                        <Input 
+                          id="firstName" 
+                          placeholder="John" 
+                          value={firstName} 
+                          onChange={(e) => setFirstName(e.target.value)} 
+                        />
                       </div>
                       
                       <div>
                         <label htmlFor="lastName" className="block text-sm font-medium text-gray-700 mb-1">
                           Last Name
                         </label>
-                        <Input id="lastName" placeholder="Doe" />
+                        <Input 
+                          id="lastName" 
+                          placeholder="Doe" 
+                          value={lastName} 
+                          onChange={(e) => setLastName(e.target.value)}
+                        />
                       </div>
                       
                       <div>
                         <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-1">
                           Email Address
                         </label>
-                        <Input id="email" type="email" placeholder="john@example.com" />
+                        <Input 
+                          id="email" 
+                          type="email" 
+                          placeholder="john@example.com" 
+                          value={email}
+                          onChange={(e) => setEmail(e.target.value)}
+                          disabled={!!user?.email}
+                        />
                       </div>
                       
                       <div>
                         <label htmlFor="phone" className="block text-sm font-medium text-gray-700 mb-1">
                           Phone Number
                         </label>
-                        <Input id="phone" placeholder="(555) 123-4567" />
+                        <Input 
+                          id="phone" 
+                          placeholder="(555) 123-4567" 
+                          value={phone}
+                          onChange={(e) => setPhone(e.target.value)}
+                        />
                       </div>
                     </div>
                     
@@ -158,12 +313,21 @@ const StartProject = () => {
                       <label htmlFor="company" className="block text-sm font-medium text-gray-700 mb-1">
                         Company Name (optional)
                       </label>
-                      <Input id="company" placeholder="Your Company LLC" />
+                      <Input 
+                        id="company" 
+                        placeholder="Your Company LLC" 
+                        value={company}
+                        onChange={(e) => setCompany(e.target.value)}
+                      />
                     </div>
                     
                     <div className="mb-8">
                       <div className="flex items-center space-x-2">
-                        <Checkbox id="newsletter" />
+                        <Checkbox 
+                          id="newsletter" 
+                          checked={newsletter}
+                          onCheckedChange={(checked) => setNewsletter(checked as boolean)}
+                        />
                         <label
                           htmlFor="newsletter"
                           className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
@@ -208,12 +372,28 @@ const StartProject = () => {
                           <span className="text-gray-600">Budget Range:</span>
                           <span className="font-medium">{budget || "Not specified"}</span>
                         </div>
+                        
+                        <div className="flex justify-between">
+                          <span className="text-gray-600">Contact:</span>
+                          <span className="font-medium">{firstName} {lastName}</span>
+                        </div>
+                        
+                        {company && (
+                          <div className="flex justify-between">
+                            <span className="text-gray-600">Company:</span>
+                            <span className="font-medium">{company}</span>
+                          </div>
+                        )}
                       </div>
                     </div>
                     
                     <div className="mb-8">
                       <div className="flex items-center space-x-2">
-                        <Checkbox id="terms" />
+                        <Checkbox 
+                          id="terms" 
+                          checked={termsAccepted}
+                          onCheckedChange={(checked) => setTermsAccepted(checked as boolean)}
+                        />
                         <label
                           htmlFor="terms"
                           className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
@@ -240,8 +420,10 @@ const StartProject = () => {
                       </Button>
                       <Button 
                         className="bg-agency-orange hover:bg-opacity-90 px-8"
+                        onClick={handleSubmitProject}
+                        disabled={isSubmitting}
                       >
-                        Submit Project
+                        {isSubmitting ? "Submitting..." : "Submit Project"}
                       </Button>
                     </div>
                   </div>
