@@ -1,5 +1,5 @@
 
-import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useToast } from '@/hooks/use-toast';
@@ -64,7 +64,14 @@ export const NotificationProvider = ({ children }: { children: ReactNode }) => {
         .order('created_at', { ascending: false });
 
       if (error) throw error;
-      setNotifications(data || []);
+      
+      // Ensure type safety by converting the response to our Notification type
+      const typedNotifications: Notification[] = data?.map(item => ({
+        ...item,
+        type: (item.type || 'info') as 'info' | 'success' | 'warning' | 'error'
+      })) || [];
+      
+      setNotifications(typedNotifications);
     } catch (error: any) {
       console.error('Error fetching notifications:', error.message);
     }
@@ -84,7 +91,12 @@ export const NotificationProvider = ({ children }: { children: ReactNode }) => {
           filter: `user_id=eq.${user.id}`
         },
         (payload) => {
-          const newNotification = payload.new as Notification;
+          const newNotificationRaw = payload.new as any;
+          const newNotification: Notification = {
+            ...newNotificationRaw,
+            type: (newNotificationRaw.type || 'info') as 'info' | 'success' | 'warning' | 'error'
+          };
+          
           setNotifications(prev => [newNotification, ...prev]);
           
           // Show a toast for the new notification
