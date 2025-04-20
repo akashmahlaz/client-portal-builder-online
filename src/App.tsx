@@ -10,6 +10,7 @@ import Contact from "./pages/Contact";
 import StartProject from "./pages/StartProject";
 import NotFound from "./pages/NotFound";
 import Auth from "./pages/Auth";
+import Dashboard from "./pages/Dashboard";
 import { StrictMode } from "react";
 
 // Create a QueryClient instance outside the component
@@ -19,7 +20,14 @@ const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
   const { user, loading } = useAuth();
   
   if (loading) {
-    return <div>Loading...</div>;
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="animate-pulse text-center">
+          <h2 className="text-2xl font-semibold">Loading...</h2>
+          <p className="text-gray-500">Please wait</p>
+        </div>
+      </div>
+    );
   }
   
   if (!user) {
@@ -50,7 +58,15 @@ const App = () => {
                 </ProtectedRoute>
               } 
             />
-            <Route path="/about" element={<NotFound />} />
+            <Route 
+              path="/dashboard" 
+              element={
+                <ProtectedRoute>
+                  <Dashboard />
+                </ProtectedRoute>
+              } 
+            />
+            <Route path="/about" element={<Navigate to="/" />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </BrowserRouter>
